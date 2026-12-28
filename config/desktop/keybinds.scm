@@ -220,7 +220,6 @@ root-owned ~/.config/mango/config.toml."
        (substitute-keyword-arguments (package-arguments mango)
          ((#:phases phases)
           #~(begin
-              (use-modules (ice-9 rdelim))
               (modify-phases #$phases
                 (add-after 'install 'install-keybinds
                   (lambda* (#:key outputs #:allow-other-keys)
@@ -238,28 +237,30 @@ root-owned ~/.config/mango/config.toml."
                                   ((char=? (string-ref line i) #\")
                                    (substring line 1 i))
                                   (else (loop (+ i 1))))))))
+                      ;; Mango prefers config.conf, so remove it to use
+                      ;; the patched config.toml.
+                      (delete-file (string-append out "/etc/mango/config.conf"))
                       (call-with-input-file config
                         (lambda (port)
-                          (let loop ((line (read-line port))
+                          (let loop ((line ((@ (ice-9 rdelim) read-line) port))
                                      (in-binds? #f))
                             (cond
                              ((eof-object? line) #t)
                              ((and in-binds? (string-prefix? "[" line))
                               (set! in-binds? #f)
                               (set! result (cons line result))
-                              (loop (read-line port) in-binds?))
+                              (loop ((@ (ice-9 rdelim) read-line) port) in-binds?))
                              ((string=? line "[bind.default]")
                               (set! in-binds? #t)
                               (set! result (cons merged result))
-                              (loop (read-line port) in-binds?))
+                              (loop ((@ (ice-9 rdelim) read-line) port) in-binds?))
                              ;; Drop stock binds whose chord we override to
                              ;; avoid Mango's duplicate-binding conflict error.
                              ((and in-binds? (member (line-chord line) chords))
-                              (loop (read-line port) in-binds?))
+                              (loop ((@ (ice-9 rdelim) read-line) port) in-binds?))
                              (else
-                              (unless in-binds?
-                                (set! result (cons line result)))
-                              (loop (read-line port) in-binds?))))))
+                              (set! result (cons line result))
+                              (loop ((@ (ice-9 rdelim) read-line) port) in-binds?))))))
                       (call-with-output-file config
                         (lambda (port)
                           (for-each (lambda (line)

@@ -13,23 +13,24 @@
 ;; Requires the nonguix channel for the non-libre kernel, non-free firmware,
 ;; CPU microcode, Firefox and Steam -- see channels.scm at the repo root.
 (define-module (config systems base-system)
-  #:use-modules (gnu)
-  #:use-modules (guix)
-  #:use-modules (config desktop keybinds)
-  #:use-modules (gnu packages)
-  #:use-modules (mangowm)
-  #:use-modules (midnight packages luciole)
-  #:use-modules (midnight packages umbriel)
-  #:use-modules (nongnu packages game-client)
-  #:use-modules (nongnu packages linux)
-  #:use-modules (nongnu packages mozilla)
-  #:use-modules (nongnu system linux-initrd)
+  #:use-module (gnu)
+  #:use-module (guix)
+  #:use-module (srfi srfi-11)
+  #:use-module (config desktop keybinds)
+  #:use-module (gnu packages)
+  #:use-module (mangowm)
+  #:use-module (midnight packages luciole)
+  #:use-module (midnight packages umbriel)
+  #:use-module (nongnu packages game-client)
+  #:use-module (nongnu packages linux)
+  #:use-module (nongnu packages mozilla)
+  #:use-module (nongnu system linux-initrd)
   #:export (base-system))
 
 (use-package-modules display-managers ssh)
 (use-service-modules base desktop sddm ssh xorg)
 
-(define keyboard-layout
+(define %keyboard-layout
   (keyboard-layout "us" "altgr-intl"))
 
 ;; Applications installed system-wide.  `foot' (Wayland terminal) and
@@ -54,7 +55,7 @@
     (host-name "base-system")
     (timezone "Etc/UTC")
     (locale "en_US.utf8")
-    (keyboard-layout keyboard-layout)
+    (keyboard-layout %keyboard-layout)
 
     ;; Non-libre kernel + non-free firmware (AMD GPU, Intel Wi-Fi, etc.),
     ;; with early CPU microcode loading via nonguix's microcode-initrd.
@@ -69,7 +70,7 @@
     (bootloader (bootloader-configuration
                  (bootloader grub-efi-bootloader)
                  (targets '("/boot"))
-                 (keyboard-layout keyboard-layout)))
+                 (keyboard-layout %keyboard-layout)))
 
     ;; 512 GB disk layout (matched by label, not UUID):
     ;;   sda1  vfat  LABEL=GUIXEFI   -> /boot (EFI system partition)
@@ -97,9 +98,6 @@
     (users (cons (user-account
                   (name "ghost")
                   (comment "Ghost Ninja")
-                  ;; Replace this tutorial password with your own, or set it
-                  ;; after first boot with `passwd ghost'.
-                  (password (crypt "ghost" "$6$abc"))
                   (group "users")
                   (supplementary-groups '("wheel" "netdev"
                                           "audio" "video")))
@@ -112,8 +110,8 @@
     (packages packages)
 
     (services
-     (cons* keybind-services
-            (service plasma-desktop-service-type)
+     (append keybind-services
+      (cons* (service plasma-desktop-service-type)
             ;; Wayland login manager: SDDM 0.21 (Qt6) with its Wayland greeter
             ;; and Breeze theme; no GDM.  SDDM reads Wayland sessions from
             ;; /run/current-system/profile/share/wayland-sessions, which gets
@@ -126,7 +124,7 @@
                       (theme "breeze")
                       (xorg-configuration
                        (xorg-configuration
-                        (keyboard-layout keyboard-layout)))))
+                        (keyboard-layout %keyboard-layout)))))
             (service openssh-service-type)
             ;; Authorize the nonguix substitute server so linux-firmware and
             ;; the non-libre kernel don't have to be built from source.
@@ -140,4 +138,7 @@
             ;; %desktop-services supplies NetworkManager/wpa-supplicant and
             ;; the rest of the desktop stack; drop its default GDM.
             (modify-services %desktop-services
-              (delete gdm-service-type)))))))
+              (delete gdm-service-type))))))))
+
+;; Lets `guix system' use this file directly.
+base-system
