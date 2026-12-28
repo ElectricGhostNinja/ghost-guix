@@ -1,0 +1,2 @@
+# ghost-guix
+guix config
